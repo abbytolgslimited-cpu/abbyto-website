@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export interface Inquiry {
   id: string;
@@ -52,7 +52,7 @@ function mapRowToInquiry(row: any): Inquiry {
 }
 
 export async function getInquiries(): Promise<Inquiry[]> {
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("inquiries")
     .select("*")
@@ -69,7 +69,7 @@ export async function getInquiries(): Promise<Inquiry[]> {
 export async function saveInquiry(
   inquiry: Omit<Inquiry, "id" | "createdAt" | "status">
 ): Promise<Inquiry> {
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const { data, error } = await supabase
     .from("inquiries")
@@ -103,7 +103,7 @@ export async function updateInquiryStatus(
   id: string,
   status: Inquiry["status"]
 ): Promise<boolean> {
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { error } = await supabase
     .from("inquiries")
     .update({ status })
@@ -120,7 +120,7 @@ export async function updateInquiryNotes(
   id: string,
   notes: string
 ): Promise<boolean> {
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { error } = await supabase
     .from("inquiries")
     .update({ notes })

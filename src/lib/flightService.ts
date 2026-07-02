@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export interface Flight {
   id: string;
@@ -201,7 +201,7 @@ async function readCacheFromSupabase(
   cacheKey: string
 ): Promise<{ timestamp: number; flights: Flight[] } | null> {
   try {
-    const supabase = await createClient();
+    const supabase = createAdminClient();
     const { data, error } = await supabase
       .from("flight_cache")
       .select("flights, cached_at")
@@ -220,7 +220,7 @@ async function writeCacheToSupabase(
   flights: Flight[]
 ): Promise<void> {
   try {
-    const supabase = await createClient();
+    const supabase = createAdminClient();
     await supabase.from("flight_cache").upsert({
       cache_key: cacheKey,
       flights: flights,

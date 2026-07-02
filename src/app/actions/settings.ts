@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export interface SiteSettings {
   heroVideoUrl: string;
@@ -14,7 +14,7 @@ const defaultSettings: SiteSettings = {
 
 export async function getSiteSettings(): Promise<SiteSettings> {
   try {
-    const supabase = await createClient();
+    const supabase = createAdminClient();
     const { data, error } = await supabase
       .from("settings")
       .select("hero_video_url, hero_video_title")
@@ -38,7 +38,6 @@ export async function updateSiteSettings(
   input: Partial<SiteSettings>
 ): Promise<{ success: boolean; message: string }> {
   try {
-    // Validate URL if provided
     if (input.heroVideoUrl) {
       try {
         new URL(input.heroVideoUrl);
@@ -50,7 +49,7 @@ export async function updateSiteSettings(
       }
     }
 
-    const supabase = await createClient();
+    const supabase = createAdminClient();
     const { error } = await supabase
       .from("settings")
       .update({
