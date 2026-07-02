@@ -1,9 +1,6 @@
 "use server";
 
-import fs from "fs";
-import path from "path";
-
-const settingsPath = path.join(process.cwd(), "src/data/settings.json");
+import { createClient } from "@/lib/supabase/server";
 
 export interface SiteSettings {
   heroVideoUrl: string;
@@ -17,47 +14,69 @@ const defaultSettings: SiteSettings = {
 
 export async function getSiteSettings(): Promise<SiteSettings> {
   try {
-    if (!fs.existsSync(settingsPath)) {
-      const dir = path.dirname(settingsPath);
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-      }
-      fs.writeFileSync(settingsPath, JSON.stringify(defaultSettings, null, 2));
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("settings")
+      .select("hero_video_url, hero_video_title")
+      .eq("id", 1)
+      .single();
+
+    if (error || !data) {
       return defaultSettings;
     }
-    const raw = fs.readFileSync(settingsPath, "utf-8");
-    return JSON.parse(raw) as SiteSettings;
+
+    return {
+      heroVideoUrl: data.hero_video_url,
+      heroVideoTitle: data.hero_video_title,
+    };
   } catch {
     return defaultSettings;
   }
 }
 
 export async function updateSiteSettings(
-  data: Partial<SiteSettings>
+  input: Partial<SiteSettings>
 ): Promise<{ success: boolean; message: string }> {
   try {
-    const current = await getSiteSettings();
-    const updated: SiteSettings = {
-      ...current,
-      ...data,
-    };
-
     // Validate URL if provided
-    if (updated.heroVideoUrl) {
+    if (input.heroVideoUrl) {
       try {
-        new URL(updated.heroVideoUrl);
+        new URL(input.heroVideoUrl);
       } catch {
-        return { success: false, message: "Invalid URL format. Please enter a valid URL." };
+        return {
+          success: false,
+          message: "Invalid URL format. Please enter a valid URL.",
+        };
       }
     }
 
-    const dir = path.dirname(settingsPath);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
+    const supabase = await createClient();
+    const { error } = await supabase
+      .from("settings")
+      .update({
+        ...(input.heroVideoUrl !== undefined && {
+          hero_video_url: input.heroVideoUrl,
+        }),
+        ...(input.heroVideoTitle !== undefined && {
+          hero_video_title: input.heroVideoTitle,
+        }),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", 1);
+
+    if (error) {
+      console.error("Failed to update settings:", error.message);
+      return {
+        success: false,
+        message: "Failed to save settings. Please try again.",
+      };
     }
-    fs.writeFileSync(settingsPath, JSON.stringify(updated, null, 2));
+
     return { success: true, message: "Settings updated successfully." };
   } catch {
-    return { success: false, message: "Failed to save settings. Please try again." };
+    return {
+      success: false,
+      message: "Failed to save settings. Please try again.",
+    };
   }
 }

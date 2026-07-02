@@ -1,17 +1,7 @@
-"use client";
-
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+// AuthGuard is kept for backward compatibility with the layout component.
+// The actual route protection is enforced by middleware.ts at the server level.
+// This component is now a simple passthrough.
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
-
-  useEffect(() => {
-    const session = sessionStorage.getItem("abbyto_agent_session");
-    if (!session) {
-      router.replace("/dashboard/login");
-    }
-  }, [router]);
-
   return <>{children}</>;
 }
