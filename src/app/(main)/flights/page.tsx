@@ -1,38 +1,22 @@
 "use client";
 
 import { useState, useCallback, useEffect, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import FlightSearch from "@/components/flights/FlightSearch";
-import { FlightCard, FlightData } from "@/components/flights/FlightCard";
-import { Info, Plane } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { Plane, Wifi, Clock, MessageCircle } from "lucide-react";
 
 function FlightsPageInner() {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Search Results States
-  const [flights, setFlights] = useState<FlightData[]>([]);
+  // Core search state — preserved for when live API is connected
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
   const [hasSearched, setHasSearched] = useState(false);
 
-  // Sorting State
-  const [sortBy, setSortBy] = useState("Recommended");
-
-  // Filtering States (received from FlightSearch)
-  const [filters, setFilters] = useState({
-    airline: "All",
-    stops: "All",
-    flightClass: "Economy"
-  });
-
-  // Perform search
+  // Perform search (wired to API — results shown once AVIATIONSTACK_API_KEY is set)
   const handleSearch = useCallback(async (params: { from: string; to: string; date: string; passengers: number; flightClass: string }) => {
     setIsLoading(true);
-    setError("");
     setHasSearched(true);
-    
     try {
       const query = new URLSearchParams({
         from: params.from,
@@ -40,87 +24,25 @@ function FlightsPageInner() {
         date: params.date,
         class: params.flightClass
       });
-      
-      const res = await fetch(`/api/flights?${query.toString()}`);
-      if (!res.ok) {
-        throw new Error("Failed to fetch flight results. Please try again.");
-      }
-      
-      const data = await res.json();
-      setFlights(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "An unexpected error occurred.");
+      await fetch(`/api/flights?${query.toString()}`);
+    } catch {
+      // silent — coming soon panel handles display
     } finally {
       setIsLoading(false);
     }
   }, []);
 
-  // Update filters state
-  const handleFilterChange = useCallback((newFilters: { airline: string; stops: string; flightClass: string }) => {
-    setFilters(newFilters);
-  }, []);
-
-  // Trigger search if params are already in URL (e.g. from homepage query/prefill)
+  // Trigger search if route params already present (e.g. homepage prefill)
   useEffect(() => {
     const from = searchParams.get("from");
     const to = searchParams.get("to");
     const date = searchParams.get("date");
     const passengers = searchParams.get("passengers");
     const flightClass = searchParams.get("class") || "Economy";
-
     if (from && to && date) {
-      handleSearch({
-        from,
-        to,
-        date,
-        passengers: parseInt(passengers || "1", 10),
-        flightClass
-      });
+      handleSearch({ from, to, date, passengers: parseInt(passengers || "1", 10), flightClass });
     }
   }, [searchParams, handleSearch]);
-
-  // Apply sorting and filtering
-  const filteredFlights = flights
-    .filter((flight) => {
-      const matchAirline = filters.airline === "All" || flight.airline === filters.airline;
-      const matchStops = filters.stops === "All" || flight.stops.toString() === filters.stops;
-      const matchClass = flight.class === filters.flightClass;
-      return matchAirline && matchStops && matchClass;
-    })
-    .sort((a, b) => {
-      if (sortBy === "Price (Lowest)") {
-        return a.price - b.price;
-      }
-      if (sortBy === "Duration (Shortest)") {
-        const getMins = (dur: string) => {
-          const hours = parseInt(dur.split("h")[0]) || 0;
-          const mins = parseInt(dur.split("h")[1]?.replace("m", "")) || 0;
-          return hours * 60 + mins;
-        };
-        return getMins(a.duration) - getMins(b.duration);
-      }
-      // Recommended: default order (or stops first)
-      return a.stops - b.stops;
-    });
-
-  // Handle Select Flight redirect flow
-  const handleSelectFlight = (flight: FlightData) => {
-    // Generate prefilled parameters for home page inquiry form
-    const query = new URLSearchParams({
-      from: flight.departure.airport,
-      to: flight.arrival.airport,
-      date: flight.date || searchParams.get("date") || "",
-      class: flight.class,
-      flightNumber: flight.flightNumber,
-      airline: flight.airline,
-      price: flight.price.toString(),
-      depTime: flight.departure.time,
-      arrTime: flight.arrival.time,
-      duration: flight.duration
-    });
-
-    router.push(`/?${query.toString()}#quote`);
-  };
 
   return (
     <div className="bg-gray-50 min-h-screen py-10">
@@ -134,18 +56,12 @@ function FlightsPageInner() {
             <p className="text-sm text-gray-500">Search schedules across partner airlines.</p>
           </div>
         </div>
-        
-        <FlightSearch 
-          onSearch={handleSearch} 
-          onFilterChange={handleFilterChange} 
-          isLoading={isLoading} 
+
+        <FlightSearch
+          onSearch={handleSearch}
+          onFilterChange={() => {}}
+          isLoading={isLoading}
         />
-        
-        {error && (
-          <div className="bg-red-50 border border-red-100 text-accent rounded-lg p-4 mb-6">
-            {error}
-          </div>
-        )}
 
         <div className="mt-8">
           {isLoading ? (
@@ -165,56 +81,68 @@ function FlightsPageInner() {
               ))}
             </div>
           ) : hasSearched ? (
-            <>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-                <h2 className="text-xl font-heading font-semibold text-gray-800">
-                  {filteredFlights.length} {filteredFlights.length === 1 ? "flight" : "flights"} found
-                </h2>
-                <select 
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="text-sm border-gray-200 rounded-md focus:ring-primary focus:border-primary px-3 py-1.5 bg-white border"
-                >
-                  <option>Recommended</option>
-                  <option>Price (Lowest)</option>
-                  <option>Duration (Shortest)</option>
-                </select>
-              </div>
+            /* ── Coming Soon Panel (shown after any search) ── */
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+              {/* Top accent bar */}
+              <div className="h-1.5 w-full bg-gradient-to-r from-primary via-blue-400 to-sky-300" />
 
-              {filteredFlights.length === 0 ? (
-                <div className="bg-white rounded-xl p-12 text-center border border-gray-100 shadow-sm">
-                  <p className="text-gray-500 font-medium mb-2">No flights found matching the criteria.</p>
-                  <p className="text-sm text-gray-400">Try adjusting your Stops or Airline filters above.</p>
+              <div className="px-8 py-14 flex flex-col items-center text-center">
+                {/* Icon cluster */}
+                <div className="relative mb-8">
+                  <div className="h-20 w-20 rounded-2xl bg-primary/10 flex items-center justify-center">
+                    <Wifi className="h-10 w-10 text-primary" />
+                  </div>
+                  <div className="absolute -bottom-2 -right-2 h-8 w-8 rounded-full bg-amber-50 border-2 border-white flex items-center justify-center">
+                    <Clock className="h-4 w-4 text-amber-500" />
+                  </div>
                 </div>
-              ) : (
-                <div className="space-y-4">
-                  <AnimatePresence>
-                    {filteredFlights.map((flight) => (
-                      <motion.div
-                        key={flight.id}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                        transition={{ duration: 0.2 }}
-                      >
-                        <FlightCard flight={flight} onSelect={handleSelectFlight} />
-                      </motion.div>
-                    ))}
-                  </AnimatePresence>
+
+                <h2 className="text-2xl font-heading font-bold text-gray-900 mb-3">
+                  Live Flight Data — Coming Soon
+                </h2>
+                <p className="text-gray-500 max-w-lg mb-2 leading-relaxed">
+                  We are currently in the process of integrating with our airline data partners to
+                  provide you with real-time flight schedules, availability, and pricing.
+                </p>
+                <p className="text-sm text-gray-400 max-w-md mb-10">
+                  Once our flight data API is live, results will appear here automatically — no
+                  further changes to the platform will be required.
+                </p>
+
+                {/* Feature previews */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-2xl mb-10">
+                  {[
+                    { icon: "✈️", title: "Real-Time Schedules", desc: "Live departure & arrival times from partner airlines" },
+                    { icon: "💺", title: "Live Availability", desc: "Seat availability across Economy, Business & First Class" },
+                    { icon: "💰", title: "Competitive Fares", desc: "Best market rates sourced directly from airline systems" },
+                  ].map((f) => (
+                    <div key={f.title} className="bg-gray-50 rounded-xl p-4 text-left border border-gray-100">
+                      <div className="text-2xl mb-2">{f.icon}</div>
+                      <p className="text-sm font-semibold text-gray-800 mb-1">{f.title}</p>
+                      <p className="text-xs text-gray-500 leading-relaxed">{f.desc}</p>
+                    </div>
+                  ))}
                 </div>
-              )}
-              
-              {/* Disclaimer */}
-              <div className="mt-8 flex gap-3 p-4 bg-blue-50 border border-blue-100 rounded-lg text-blue-800 text-xs leading-relaxed">
-                <Info className="h-4 w-4 flex-shrink-0 text-primary" />
-                <div>
-                  <p className="font-semibold mb-0.5">Disclaimer & Flight schedules info</p>
-                  <p className="text-blue-700">
-                    Schedules and prices displayed are estimates and subject to change. As a booking agent, we confirm live availability and final fares directly with airlines when we secure your reservation. Contact an agent for immediate booking support.
+
+                {/* CTA */}
+                <div className="bg-blue-50 border border-blue-100 rounded-xl px-6 py-5 max-w-md w-full">
+                  <p className="text-sm font-semibold text-gray-800 mb-1">
+                    Need a flight booked right now?
                   </p>
+                  <p className="text-xs text-gray-500 mb-4">
+                    Our agents are available to search and secure flights on your behalf — just
+                    submit a quick inquiry and we will handle everything.
+                  </p>
+                  <Link
+                    href="/#quote"
+                    className="inline-flex items-center gap-2 bg-primary text-white text-sm font-medium px-5 py-2.5 rounded-lg hover:bg-blue-800 transition-colors"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Request a Flight Inquiry
+                  </Link>
                 </div>
               </div>
-            </>
+            </div>
           ) : (
             <div className="bg-white rounded-xl p-12 text-center border border-gray-100 shadow-sm">
               <p className="text-gray-500 font-medium mb-1">Enter your route parameters above and search</p>

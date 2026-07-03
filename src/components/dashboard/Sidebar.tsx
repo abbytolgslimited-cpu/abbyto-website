@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { LayoutDashboard, Users, Plane, Settings, LogOut, X } from "lucide-react";
 import clsx from "clsx";
+import { signOut } from "@/app/dashboard/login/actions";
 
 export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIsOpen?: (open: boolean) => void }) {
   const pathname = usePathname();
-  const router = useRouter();
 
   const links = [
     { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
@@ -16,11 +16,6 @@ export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIsOpen?: (
     { name: "Bookings", href: "/dashboard/bookings", icon: Plane },
     { name: "Settings", href: "/dashboard/settings", icon: Settings },
   ];
-
-  const handleLogout = () => {
-    sessionStorage.removeItem("abbyto_agent_session");
-    router.push("/dashboard/login");
-  };
 
   const handleClose = () => {
     if (setIsOpen) setIsOpen(false);
@@ -96,13 +91,15 @@ export function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIsOpen?: (
               <p className="text-xs text-gray-400">Senior Booking Agent</p>
             </div>
           </div>
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-2 text-sm text-gray-400 hover:text-accent w-full px-2 py-1.5 rounded-md hover:bg-white/5 transition-colors"
-          >
-            <LogOut className="h-4 w-4" />
-            Sign Out
-          </button>
+          <form action={signOut}>
+            <button
+              type="submit"
+              className="flex items-center gap-2 text-sm text-gray-400 hover:text-accent w-full px-2 py-1.5 rounded-md hover:bg-white/5 transition-colors"
+            >
+              <LogOut className="h-4 w-4" />
+              Sign Out
+            </button>
+          </form>
         </div>
       </aside>
     </>
