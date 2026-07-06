@@ -7,6 +7,11 @@ import Testimonials from "@/components/home/Testimonials";
 import AirlinePartners from "@/components/home/AirlinePartners";
 import { getSiteSettings } from "@/app/actions/settings";
 
+// Always fetch fresh data — prevents Next.js from freezing the page at build time.
+// Settings changes (e.g. YouTube URL) reflect immediately without a redeploy.
+export const dynamic = "force-dynamic";
+
+
 export default async function Home() {
   const settings = await getSiteSettings();
 
